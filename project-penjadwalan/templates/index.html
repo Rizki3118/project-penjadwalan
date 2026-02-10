@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Optimasi Jadwal - Unismuh Makassar</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f8f9fa; font-family: 'Inter', sans-serif; }
+        .card { border-radius: 12px; margin-bottom: 20px; border: none; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .data-list { font-size: 0.75rem; max-height: 120px; overflow-y: auto; background: #fff; padding: 5px; border-radius: 5px; }
+        .critical-row { background-color: #fff3cd !important; }
+        .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0);
+        border: 0; }
+        .navbar-logo { height: 60px; margin-right: 15px; filter: drop-shadow(0px 2px 4px rgba(0,0,0,0.2)); }
+        
+        /* FIX CSS: Menghapus error inline style dengan memindahkan ke class */
+        .log-box {
+            background: #fee2e2;
+            border-left: 4px solid #ef4444;
+            padding: 10px;
+            font-size: 0.85rem;
+            border-radius: 4px;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        
+        @media print {
+            .no-print, .btn-group, .alert, .row.no-print, .text-center.my-4.no-print, .action-col { display: none !important; } 
+            .card { box-shadow: none; border: 1px solid #ddd; }
+            .navbar-logo {
+                display: block !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            .container { width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 !important; }
+        }
+    </style>
+</head>
+<body>
+
+<nav class="navbar py-3 border-bottom bg-white shadow-sm mb-4">
+    <div class="container d-flex align-items-center">
+        <img src="{{ url_for('static', filename='LOGO-UNISMUH.png') }}" alt="Logo Universitas Muhammadiyah Makassar" class="navbar-logo">
+        <header>
+            <h4 class="mb-0">🚀 Sistem Penjadwalan Praktikum</h4>
+            <p class="mb-0 small text-muted">Unismuh Makassar - Optimasi Backtracking</p>
+        </header>
+    </div>
+</nav>
+
+<main class="container">
+    <div class="d-flex justify-content-end mb-4 no-print">
+        <div class="btn-group shadow-sm">
+            <button type="button" onclick="autoFill()" class="btn btn-secondary btn-sm">⚡ Auto-Fill</button>
+            <button type="button" onclick="window.print()" class="btn btn-dark btn-sm">📄 Ekspor PDF</button>
+            <a href="{{ url_for('reset') }}" class="btn btn-outline-danger btn-sm">🗑️ Reset Semua</a>
+        </div>
+    </div>
+
+    <div class="no-print">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}{% for category, message in messages %}
+            <div class="alert alert-{{ category }} alert-dismissible fade show shadow-sm" role="alert">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+            {% endfor %}{% endif %}
+        {% endwith %}
+    </div>
+
+    <div class="row no-print">
+        {% for type, icon, color in [('lab','🏫','primary'), ('praktikum','📚','success'), ('dosen','👨‍🏫','info'), ('waktu','⏰','warning')] %}
+        <div class="col-md-3">
+            <section class="card p-3 border-top border-{{color}} border-4 shadow-sm">
+                <h6 class="fw-bold">{{icon}} Data {{type|capitalize}}</h6>
+                <form action="/add_{{type}}" method="POST" class="mb-2">
+                    {% if type == 'lab' %}
+                        <label for="ln_{{type}}" class="visually-hidden">Nama Lab</label>
+                        <input type="text" name="nama_lab" id="ln_{{type}}" placeholder="Nama Lab" class="form-control mb-1" required autocomplete="off">
+                        
+                        <label for="lr_{{type}}" class="visually-hidden">Ruangan</label>
+                        <input type="text" name="ruangan" id="lr_{{type}}" placeholder="Nomor Ruangan" class="form-control mb-1" required autocomplete="off">
+                        
+                        <label for="lc_{{type}}" class="visually-hidden">Kapasitas</label>
+                        <input type="number" name="kapasitas" id="lc_{{type}}" placeholder="Kapasitas" class="form-control mb-1" required autocomplete="off">
+                        <label for="lt_{{type}}" class="visually-hidden">Jenis</label>
+                        <input type="text" name="jenis_lab" id="lt_{{type}}" placeholder="Jenis" class="form-control mb-1" required autocomplete="off">
+                    {% elif type == 'praktikum' %}
+                        <label for="pn_{{type}}" class="visually-hidden">Matkul</label>
+                        <input type="text" name="nama_praktikum" id="pn_{{type}}" placeholder="Matkul" class="form-control mb-1" required autocomplete="off">
+                        <label for="pm_{{type}}" class="visually-hidden">Mhs</label>
+                        <input type="number" name="jumlah_mahasiswa" id="pm_{{type}}" placeholder="Mhs" class="form-control mb-1" required autocomplete="off">
+                        <label for="pt_{{type}}" class="visually-hidden">Jenis</label>
+                        <input type="text" name="jenis_lab" id="pt_{{type}}" placeholder="Kebutuhan" class="form-control mb-1" required autocomplete="off">
+                    {% elif type == 'dosen' %}
+                        <label for="dn_{{type}}" class="visually-hidden">Nama</label>
+                        <input type="text" name="nama_dosen" id="dn_{{type}}" placeholder="Nama" class="form-control mb-1" required autocomplete="name">
+                        <label for="dg_{{type}}" class="visually-hidden">Gender</label>
+                        <select name="gender" id="dg_{{type}}" class="form-select mb-1" required>
+                            <option value="" disabled selected>Pilih Gender</option>
+                            <option value="Pria">Pria (Bapak)</option>
+                            <option value="Wanita">Wanita (Ibu)</option>
+                        </select>
+                        <label for="ds_{{type}}" class="visually-hidden">Keahlian</label>
+                        <input type="text" name="keahlian" id="ds_{{type}}" placeholder="Keahlian" class="form-control mb-1" required autocomplete="off">
+                    {% elif type == 'waktu' %}
+                        <label for="wh_{{type}}" class="visually-hidden">Hari</label>
+                        <input type="text" name="hari" id="wh_{{type}}" placeholder="Hari" class="form-control mb-1" required autocomplete="off">
+                        <label for="wm_{{type}}" class="visually-hidden">Mulai</label>
+                        <input type="time" name="jam_mulai" id="wm_{{type}}" class="form-control mb-1" required>
+                        <label for="ws_{{type}}" class="visually-hidden">Selesai</label>
+                        <input type="time" name="jam_selesai" id="ws_{{type}}" class="form-control mb-1" required>
+                    {% endif %}
+                    <button type="submit" class="btn btn-{{color}} btn-sm w-100 mt-1 shadow-sm">Simpan</button>
+                </form>
+                <div class="data-list border">
+                    {% for item in data.get(type, []) %}
+                    <div class="d-flex justify-content-between border-bottom p-1">
+                        <span>{{ item.nama_lab or item.nama_praktikum or item.nama_dosen or item.hari }}</span>
+                        <a href="/delete/{{type}}/{{loop.index0}}" class="text-danger fw-bold text-decoration-none" title="Hapus">&times;</a>
+                    </div>
+                    {% endfor %}
+                </div>
+            </section>
+        </div>
+        {% endfor %}
+    </div>
+
+    <div class="text-center my-4 no-print">
+        <a href="{{ url_for('generate') }}" class="btn btn-danger btn-lg shadow px-5 fw-bold">🚀 MULAI OPTIMASI JADWAL</a>
+        {% if log %}
+        <aside class="container mt-3">
+            <div class="log-box">
+                <strong>🔍 Diagnostik Terakhir:</strong> {{ log }}
+            </div>
+        </aside>
+        {% endif %}
+    </div>
+
+    <section class="card p-0 overflow-hidden shadow">
+        <div class="card-header bg-dark text-white text-center py-3">
+            <h5 class="mb-0">HASIL OPTIMASI PENJADWALAN PER HARI</h5>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-bordered mb-0">
+                <thead class="table-light text-center">
+                    <tr>
+                        <th scope="col">Mata Praktikum</th>
+                        <th scope="col">Lab & Ruangan</th>
+                        <th scope="col">Dosen Pengampu</th>
+                        <th scope="col">Waktu (Hari, Jam)</th>
+                        <th scope="col" class="no-print action-col">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody class="text-center">
+                    {% if not hasil %}<tr><td colspan="5" class="py-5 text-muted fst-italic">Belum ada data hasil optimasi.</td></tr>{% endif %}
+                    {% for h in hasil %}
+                    <tr class="{{ 'critical-row' if h.critical }}">
+                        <td class="fw-bold">{{ h.praktikum }}</td>
+                        <td>
+                            <span class="badge bg-primary">{{ h.lab }}</span><br>
+                            <strong>{{ h.ruangan }}</strong> </td>
+                        <td>({{ h.gender }}) {{ h.dosen }}</td>
+                        <td class="fw-bold text-success">{{ h.slot }}</td>
+                        <td class="no-print">
+                            <div class="btn-group">
+                                <a href="/send_wa/{{ h.dosen }}/{{ h.slot }}/{{ h.lab }}/{{ h.ruangan }}/{{ h.gender }}" target="_blank" class="btn btn-outline-success btn-sm">💬 WA</a>
+                                <a href="/delete_jadwal/{{ loop.index0 }}" class="btn btn-outline-danger btn-sm" title="Batalkan">🗑️ Batal</a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    function autoFill() {
+        const fields = {
+            'ln_lab': "Lab Multimedia", 
+            'lr_lab': "", 
+            'lc_lab': "200", 
+            'lt_lab': "Komputer",
+            'pn_praktikum': "Pemrograman Web", 
+            'pm_praktikum': "45", 
+            'pt_praktikum': "Komputer",
+            'dn_dosen': "Rizki Maulana", 
+            'ds_dosen': "Pemrograman Web",
+            'wh_waktu': "Senin", 
+            'wm_waktu': "08:00", 
+            'ws_waktu': "10:00"
+        };
+
+        for (const [id, value] of Object.entries(fields)) {
+            const el = document.getElementById(id); 
+            if (el) {
+                el.value = value;
+            }
+        }
+        const genderEl = document.getElementById('dg_dosen');
+        if (genderEl) {
+            genderEl.value = "Pria";
+        }
+        const ruanganEl = document.getElementById('lr_lab');
+        if (ruanganEl) {
+            ruanganEl.focus();
+        }
+
+        alert("Data simulasi terisi. Silakan isi NOMOR RUANGAN secara manual.");
+    }
+</script>
+</body>
+</html>
